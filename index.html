@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I love you, in every language</title>
+<meta name="claude:search" content="An animated night garden where flowers grow and bloom, and every petal carries the words I love you in a different language, more than a hundred of them. Hover or tap a petal to read it and set it drifting, tap the ground to plant a new flower, and browse every language in a list. A romantic canvas animation, like a multilingual valentine or love-letter bouquet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#ffeaf2;--soft:#dcbcd0;--accent:#ff5c93;--f:'Cormorant Garamond','Nirmala UI','Segoe UI','Leelawadee UI','Malgun Gothic','Microsoft YaHei','Yu Gothic','Ebrima',Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0c0618;color:var(--ink);overflow:hidden}
+body{font:16px/1.5 var(--f)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;cursor:crosshair}
+canvas.on{cursor:pointer}
+header{position:fixed;top:0;left:0;right:0;text-align:center;padding:20px 16px 0;pointer-events:none}
+#say{font-size:clamp(34px,6vw,56px);line-height:1.1;font-weight:600;font-style:italic;margin:0;transition:opacity .6s,transform .6s,filter .6s;text-shadow:0 0 26px rgba(255,92,147,.6)}
+#say.out{opacity:0;transform:translateY(-8px);filter:blur(6px)}
+#lang{margin:4px 0 0;font-size:18px;color:var(--soft);transition:opacity .6s}
+#say.out+#lang{opacity:0}
+#hint{margin:6px 0 0;font-size:15px;color:rgba(220,188,208,.7)}
+#tip{position:fixed;left:0;top:0;pointer-events:none;background:rgba(22,8,32,.86);border:1px solid rgba(255,220,235,.2);border-radius:14px;padding:8px 14px 10px;opacity:0;transition:opacity .25s;max-width:min(320px,90vw);backdrop-filter:blur(6px);z-index:3}
+#tip.on{opacity:1}
+#tip b{display:block;font-size:14px;color:var(--soft);font-weight:600}
+#tip span{display:block;font-size:28px;line-height:1.15;font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+button{font:600 17px/1 var(--f);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,220,235,.28);background:rgba(25,8,35,.6);color:var(--ink);backdrop-filter:blur(8px);cursor:pointer}
+button:hover{background:rgba(255,92,147,.24)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{background:rgba(255,92,147,.32);border-color:var(--accent)}
+#panel{position:fixed;inset:0;background:rgba(10,4,20,.78);backdrop-filter:blur(10px);display:none;flex-direction:column;padding:20px 16px;z-index:5}
+#panel.on{display:flex}
+.ph{display:flex;flex-wrap:wrap;gap:10px;max-width:1100px;width:100%;margin:0 auto 14px;align-items:center}
+.ph h2{margin:0;font-size:34px;line-height:1.05;flex:1 1 260px;font-style:italic}
+input{font:16px var(--f);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,220,235,.28);background:rgba(255,255,255,.06);color:var(--ink);width:min(260px,100%)}
+#grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:8px;max-width:1100px;width:100%;margin:0 auto;align-content:start;padding-bottom:20px}
+.chip{border-radius:14px;text-align:start;padding:10px 14px;min-height:66px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.chip b{font-size:14px;color:var(--soft)}
+.chip span{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){#say{transition:opacity .6s}#say.out{transform:none;filter:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Animated garden of flowers whose petals say I love you in many languages"></canvas>
+<header>
+  <h1 id="say" dir="auto">I love you</h1>
+  <p id="lang">English</p>
+  <p id="hint">Hover or tap a petal to read it · tap the ground to plant a flower</p>
+</header>
+<div id="tip" role="status"><b></b><span dir="auto"></span></div>
+<nav>
+  <button id="replant" type="button">Replant the garden</button>
+  <button id="rain" type="button" aria-pressed="true">Petal rain</button>
+  <button id="all" type="button">All languages</button>
+</nav>
+<div id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <div class="ph">
+    <h2 id="ptitle">Every way to say it</h2>
+    <input id="q" type="search" placeholder="Find a language" aria-label="Find a language">
+    <button id="close" type="button">Back to the garden</button>
+  </div>
+  <div id="grid"></div>
+</div>
+<script>
+{
+const L=[
+["English","I love you"],["Spanish","Te amo"],["French","Je t'aime"],["German","Ich liebe dich"],["Italian","Ti amo"],
+["Portuguese","Eu te amo"],["Dutch","Ik hou van jou"],["Swedish","Jag älskar dig"],["Norwegian","Jeg elsker deg"],["Danish","Jeg elsker dig"],
+["Finnish","Minä rakastan sinua"],["Icelandic","Ég elska þig"],["Faroese","Eg elski teg"],["Polish","Kocham cię"],["Czech","Miluji tě"],
+["Slovak","Ľúbim ťa"],["Hungarian","Szeretlek"],["Romanian","Te iubesc"],["Russian","Я тебя люблю"],["Ukrainian","Я тебе кохаю"],
+["Belarusian","Я цябе кахаю"],["Bulgarian","Обичам те"],["Serbian","Волим те"],["Croatian","Volim te"],["Slovenian","Ljubim te"],
+["Macedonian","Те сакам"],["Albanian","Të dua"],["Greek","Σ' αγαπώ"],["Turkish","Seni seviyorum"],["Armenian","Ես քեզ սիրում եմ"],
+["Georgian","მიყვარხარ"],["Azerbaijani","Mən səni sevirəm"],["Kazakh","Мен сені жақсы көремін"],["Uzbek","Men seni sevaman"],["Turkmen","Men seni söýýärin"],
+["Kyrgyz","Мен сени сүйөм"],["Tatar","Мин сине яратам"],["Tajik","Ман туро дӯст медорам"],["Mongolian","Би чамд хайртай"],["Arabic","أحبك"],
+["Hebrew","אני אוהב אותך"],["Persian","دوستت دارم"],["Urdu","مجھے تم سے محبت ہے"],["Pashto","زه تا سره مینه لرم"],["Kurdish","Ez ji te hez dikim"],
+["Yiddish","איך האָב דיך ליב"],["Hindi","मैं तुमसे प्यार करता हूँ"],["Bengali","আমি তোমাকে ভালোবাসি"],["Punjabi","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],["Gujarati","હું તને પ્રેમ કરું છું"],
+["Marathi","मी तुझ्यावर प्रेम करतो"],["Tamil","நான் உன்னை காதலிக்கிறேன்"],["Telugu","నేను నిన్ను ప్రేమిస్తున్నాను"],["Kannada","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],["Malayalam","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],
+["Odia","ମୁଁ ତୁମକୁ ଭଲ ପାଏ"],["Assamese","মই তোমাক ভাল পাওঁ"],["Nepali","म तिमीलाई माया गर्छु"],["Sinhala","මම ඔයාට ආදරෙයි"],["Mandarin Chinese","我爱你"],
+["Cantonese","我愛你"],["Japanese","愛してる"],["Korean","사랑해"],["Vietnamese","Anh yêu em"],["Thai","ฉันรักคุณ"],
+["Lao","ຂ້ອຍຮັກເຈົ້າ"],["Khmer","ខ្ញុំស្រលាញ់អ្នក"],["Burmese","ချစ်တယ်"],["Hmong","Kuv hlub koj"],["Indonesian","Aku cinta kamu"],
+["Malay","Saya cintakan awak"],["Filipino","Mahal kita"],["Cebuano","Gihigugma tika"],["Ilocano","Ay-ayaten ka"],["Javanese","Aku tresna marang kowe"],
+["Sundanese","Abdi bogoh ka anjeun"],["Hawaiian","Aloha au iā ʻoe"],["Māori","Kei te aroha au ki a koe"],["Samoan","Ou te alofa ia te oe"],["Tongan","ʻOku ou ʻofa ʻiate koe"],
+["Fijian","Au domoni iko"],["Tahitian","Ua here au ia oe"],["Chamorro","Hu guaiya hao"],["Swahili","Nakupenda"],["Amharic","እወድሻለሁ"],
+["Oromo","Sin jaalladha"],["Somali","Waan ku jeclahay"],["Yoruba","Mo nífẹ̀ẹ́ rẹ"],["Igbo","A hụrụ m gị n'anya"],["Hausa","Ina son ka"],
+["Twi","Me dɔ wo"],["Wolof","Dama la nob"],["Lingala","Nalingi yo"],["Luganda","Nkwagala"],["Kinyarwanda","Ndagukunda"],
+["Kikuyu","Nĩngwendete"],["Chichewa","Ndimakukonda"],["Shona","Ndinokuda"],["Zulu","Ngiyakuthanda"],["Xhosa","Ndiyakuthanda"],
+["Sesotho","Ke a o rata"],["Tswana","Ke a go rata"],["Afrikaans","Ek is lief vir jou"],["Malagasy","Tiako ianao"],["Irish","Tá grá agam duit"],
+["Scottish Gaelic","Tha gaol agam ort"],["Welsh","Rwy'n dy garu di"],["Breton","Da garout a ran"],["Basque","Maite zaitut"],["Catalan","T'estimo"],
+["Galician","Quérote"],["Occitan","T'aimi"],["Corsican","Ti tengu caru"],["Sicilian","Ti amu"],["Latin","Te amo"],
+["Esperanto","Mi amas vin"],["Estonian","Ma armastan sind"],["Latvian","Es tevi mīlu"],["Lithuanian","Aš tave myliu"],["Maltese","Inħobbok"],
+["Luxembourgish","Ech hunn dech gär"],["Swiss German","I liebe di"],["West Frisian","Ik hâld fan dy"],["Greenlandic","Asavakkit"],["Inuktitut","ᓇᒡᓕᒋᕙᒋᑦ"],
+["Cherokee","ᎬᎨᏳᎢ"],["Navajo","Ayóó ánííníshní"],["Nahuatl","Nimitztlazohtla"],["Quechua","Munakuyki"],["Guarani","Rohayhu"],
+["Haitian Creole","Mwen renmen ou"]
+];
+const pal=[
+{g:['#6e0f33','#e0457f','#ffd0e0'],ink:'#fff6fa',st:'rgba(70,0,30,.45)',glow:'#ff6fa3',core:['#ffe08a','#d8891e'],seed:'#7a3d06',heart:'#e0245e'},
+{g:['#7a2410','#e8673f','#ffd9c4'],ink:'#fff7f2',st:'rgba(80,20,0,.45)',glow:'#ff9a6b',core:['#fff0a8','#e2a02a'],seed:'#6b3a00',heart:'#c8203a'},
+{g:['#33175f','#9068de','#ece0ff'],ink:'#fffaff',st:'rgba(30,0,60,.45)',glow:'#b28cff',core:['#fff1b0','#e7b33a'],seed:'#6a4300',heart:'#ff4f8b'},
+{g:['#8a5500','#f4bd3c','#fff3c4'],ink:'#3b1d00',st:'rgba(255,250,220,.4)',glow:'#ffd25e',core:['#9c4a12','#4e1d05'],seed:'#ffcf73',heart:'#ff3d6e'},
+{g:['#b9a9cf','#f7f2ff','#ffffff'],ink:'#5b1c43',st:'rgba(255,255,255,.5)',glow:'#ffffff',core:['#ffe36b','#e59a17'],seed:'#8a4a00',heart:'#ff4f7b'},
+{g:['#123a75','#4a88e8','#d6e8ff'],ink:'#ffffff',st:'rgba(0,20,60,.45)',glow:'#7fb5ff',core:['#fff2a6','#e9b23a'],seed:'#6b4500',heart:'#ff4f8b'},
+{g:['#560b4a','#c4339c','#ffd0f1'],ink:'#fff6fd',st:'rgba(60,0,50,.45)',glow:'#ff6fd0',core:['#ffe7a0','#e39a2d'],seed:'#6e2d00',heart:'#ffffff'}
+];
+const T=[
+{s:'pointed',r:[{n:12,l:1,w:.19},{n:9,l:.6,w:.2}],c:.15},
+{s:'round',r:[{n:18,l:1,w:.115}],c:.22},
+{s:'pointed',r:[{n:8,l:1,w:.3},{n:7,l:.6,w:.27}],c:.13},
+{s:'round',r:[{n:7,l:1,w:.4},{n:6,l:.62,w:.36},{n:5,l:.36,w:.3}],c:.1},
+{s:'round',r:[{n:8,l:1,w:.27}],c:.17}
+];
+const FONT="'Cormorant Garamond','Nirmala UI','Segoe UI','Leelawadee UI','Malgun Gothic','Microsoft YaHei','Yu Gothic','Ebrima','Gadugi','Noto Sans',Georgia,serif";
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,M=reduce?0:1;
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const eoc=x=>1-(1-x)**3;
+const eob=x=>{const c=1.5;x-=1;return 1+(c+1)*x**3+c*x**2};
+const P={round:new Path2D('M0 0C.25 .95 .95 1.08 1 0C.95 -1.08 .25 -.95 0 0Z'),pointed:new Path2D('M0 0C.3 1.1 .72 .78 1 0C.72 -.78 .3 -1.1 0 0Z')};
+const LP=new Path2D('M0 0C.3 .55 .7 .45 1 0C.7 -.45 .3 -.55 0 0Z');
+const HP=new Path2D('M0 .35C-.1 .25 -.5 0 -.5 -.2C-.5 -.42 -.25 -.5 0 -.3C.25 -.5 .5 -.42 .5 -.2C.5 0 .1 .25 0 .35Z');
+const G=pal.map(p=>{const g=ctx.createLinearGradient(0,0,1,0);g.addColorStop(0,p.g[0]);g.addColorStop(.62,p.g[1]);g.addColorStop(1,p.g[2]);return g});
+const sheen=ctx.createLinearGradient(0,-1,0,1);sheen.addColorStop(0,'rgba(30,0,25,.38)');sheen.addColorStop(.5,'rgba(255,255,255,.13)');sheen.addColorStop(1,'rgba(30,0,25,.38)');
+const leafG=ctx.createLinearGradient(0,0,1,0);leafG.addColorStop(0,'#174a2b');leafG.addColorStop(1,'#4c9a58');
+const glow=document.createElement('canvas');glow.width=glow.height=64;
+{const g=glow.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,244,190,1)');r.addColorStop(.22,'rgba(255,214,120,.55)');r.addColorStop(1,'rgba(255,180,80,0)');g.fillStyle=r;g.fillRect(0,0,64,64)}
+
+const mw=new Map();
+const tw=s=>{let v=mw.get(s);if(v===undefined){ctx.font=`600 100px ${FONT}`;v=ctx.measureText(s).width/100;mw.set(s,v)}return v};
+if(document.fonts)document.fonts.load(`600 20px 'Cormorant Garamond'`).then(()=>mw.clear()).catch(()=>{});
+
+let W=0,H=0,DPR=1,GY=0,unit=100,t=0,prev=performance.now(),bgG,groundG;
+let flowers=[],falling=[],flies=[],stars=[],blades=[],hits=[];
+let hover=null,mouse={x:-1e4,y:-1e4,fine:false},kick=0,wind=0,rain=!reduce,hl=-1,hlUntil=0,titleLang=0;
+let order=[],qi=0;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const nextLang=()=>{if(qi>=order.length){order=shuffle([...L.keys()]);qi=0}return order[qi++]};
+
+function mkFlower(x,hf,z,t0){
+  const ty=T[Math.floor(Math.random()*T.length)];
+  const rings=ty.r.map((r,ri)=>{
+    const nx=ty.r[ri+1],vs=nx?nx.l/r.l*.9:ty.c/r.l*1.2,off=ri%2?Math.PI/r.n:0,petals=[];
+    for(let i=0;i<r.n;i++)petals.push({a:off+i*2*Math.PI/r.n+rnd(-.05,.05),lang:nextLang(),b:t0+1.7+ri*.4+i*.04,ph:rnd(0,6.3),gone:0});
+    return {...r,vs,petals};
+  });
+  return {x,hf,z,t0,ty,pal:Math.floor(Math.random()*pal.length),rings,ph:rnd(0,6.3),lean:rnd(-.22,.22),rot:rnd(0,6.3),rf:rnd(.85,1.05)*(.72+.28*z),leaves:[{u:rnd(.25,.38),s:1},{u:rnd(.48,.62),s:-1}],planted:0};
+}
+function garden(){
+  flowers=[];order=shuffle([...L.keys()]);qi=0;
+  const n=clamp(Math.round(W/240),2,8);
+  for(let i=0;i<n;i++){
+    const x=(i+.5)*W/n+rnd(-.16,.16)*W/n,odd=i%2;
+    flowers.push(mkFlower(x,odd?rnd(.24,.34):rnd(.38,.5),odd?rnd(.2,.55):rnd(.6,1),reduce?t-20:t+.2+i*.45));
+  }
+  flowers.sort((a,b)=>a.z-b.z);
+}
+function resize(){
+  const w=innerWidth,h=innerHeight,re=Math.abs(w-W)>40||!flowers.length;
+  DPR=Math.min(devicePixelRatio||1,2);cv.width=Math.round(w*DPR);cv.height=Math.round(h*DPR);
+  W=w;H=h;GY=H*.9;
+  const n=clamp(Math.round(W/240),2,8);unit=Math.max(44,Math.min(W/n*.62,H*.17));
+  bgG=ctx.createLinearGradient(0,0,0,H);bgG.addColorStop(0,'#0e0622');bgG.addColorStop(.5,'#25103a');bgG.addColorStop(.82,'#3d1542');bgG.addColorStop(1,'#14081c');
+  groundG=ctx.createLinearGradient(0,GY-20,0,H);groundG.addColorStop(0,'#10241a');groundG.addColorStop(1,'#04090a');
+  stars=Array.from({length:Math.round(W*H/9000)},()=>({x:rnd(0,W),y:rnd(0,GY*.75),r:rnd(.4,1.5),ph:rnd(0,6.3),s:rnd(.5,2)}));
+  blades=Array.from({length:Math.round(W/3.5)},()=>({x:rnd(-10,W+10),y:GY+rnd(-4,H-GY),h:rnd(10,40)*clamp(H/800,.6,1.2),ph:rnd(0,6.3),c:Math.random()<.5}));
+  if(!flies.length)flies=Array.from({length:34},()=>({x:rnd(0,W),y:rnd(H*.3,GY),a:rnd(0,6.3),v:rnd(8,22),ph:rnd(0,6.3)}));
+  if(!falling.some(p=>!p.tmp))for(let i=0;i<clamp(Math.round(W/90),8,18);i++)falling.push(rainPetal(true));
+  if(re)garden();
+}
+function rainPetal(any){
+  const l=unit*rnd(.32,.5);
+  return {x:rnd(-40,W+40),y:any?rnd(-H,H*.8):rnd(-120,-30),vx:0,vy:rnd(22,40),rot:rnd(0,6.3),vr:rnd(-.8,.8),fl:rnd(0,6.3),vf:rnd(1,2.4),lang:nextLang(),pal:Math.floor(Math.random()*pal.length),l,w:l*.32,s:'round',tmp:0};
+}
+
+function geom(f){
+  const g=eoc(clamp((t-f.t0)/1.8,0,1)),R=unit*f.rf;
+  const span=GY-(H*.2+R*.9),len=Math.max(span*f.hf*1.9,R*1.2)*g;
+  const sway=M*(Math.sin(t*.8+f.ph)*R*.07+wind*R*.55*(1.15-f.z*.3))*g;
+  return {g,R,len,hx:f.x+f.lean*len*.35+sway,hy:GY-len,sway};
+}
+
+function drawFlower(f){
+  const {g,R,len,hx,hy,sway}=geom(f);if(g<=0)return;
+  const bx=f.x,by=GY+6,cx=bx+f.lean*len*.05+sway*.2,cy=GY-len*.5,p0=pal[f.pal];
+  ctx.globalAlpha=.55+.45*f.z;
+  ctx.lineCap='round';ctx.strokeStyle='#245a35';ctx.lineWidth=Math.max(2,R*.05);
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.quadraticCurveTo(cx,cy,hx,hy);ctx.stroke();
+  ctx.strokeStyle='rgba(140,220,150,.25)';ctx.lineWidth=Math.max(1,R*.012);ctx.stroke();
+  for(const lf of f.leaves){
+    const u=lf.u,lg=eoc(clamp((t-f.t0-.5-u)/1.2,0,1));if(lg<=0)continue;
+    const q=1-u,px=q*q*bx+2*q*u*cx+u*u*hx,py=q*q*by+2*q*u*cy+u*u*hy;
+    const dx=2*q*(cx-bx)+2*u*(hx-cx),dy=2*q*(cy-by)+2*u*(hy-cy);
+    const a=Math.atan2(dy,dx)+lf.s*(1.05+M*.12*Math.sin(t*1.3+f.ph+u*5));
+    ctx.save();ctx.translate(px,py);ctx.rotate(a);
+    ctx.save();ctx.scale(R*.72*lg,R*.2*lg);ctx.fillStyle=leafG;ctx.fill(LP);ctx.fillStyle=sheen;ctx.fill(LP);ctx.restore();
+    ctx.strokeStyle='rgba(190,240,190,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(R*.6*lg,0);ctx.stroke();
+    ctx.restore();
+  }
+  const bloomT=f.t0+1.7,bud=1-clamp((t-bloomT)/1.1,0,1);
+  if(bud>0&&g>.4){
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(-Math.PI/2+sway*.004);ctx.globalAlpha*=bud;
+    const bs=R*.34*clamp((g-.4)/.6,0,1);
+    ctx.save();ctx.scale(bs,bs*.42);ctx.fillStyle=G[f.pal];ctx.fill(P.pointed);ctx.fillStyle=sheen;ctx.fill(P.pointed);ctx.restore();
+    for(const s of[-1,1]){ctx.save();ctx.rotate(s*.5);ctx.scale(bs*.45,bs*.14);ctx.fillStyle=leafG;ctx.fill(LP);ctx.restore()}
+    ctx.restore();
+  }
+  const rot=f.rot+M*.07*Math.sin(t*.22+f.ph),dim=ctx.globalAlpha;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(const r of f.rings)for(const pt of r.petals){
+    if(pt.gone)continue;
+    const k=clamp((t-pt.b)/1.6,0,1);if(k<=0)continue;
+    const e=eob(k),isH=hover&&hover.pt===pt,lit=hl>=0?pt.lang===hl:pt.lang===titleLang;
+    const Lp=R*r.l*e*(1+M*.035*Math.sin(t*1.4+pt.ph))*(isH?1.08:1),hw=R*r.w*(.35+.65*eoc(k)),ang=rot+pt.a+(1-e)*.7;
+    const base=dim*(hl>=0&&!lit?.28:1)*clamp(k*3,0,1);
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(ang);ctx.globalAlpha=base;
+    if(lit||isH){ctx.shadowColor=p0.glow;ctx.shadowBlur=isH?28:16+8*Math.sin(t*4)}
+    ctx.save();ctx.scale(Lp,hw);ctx.fillStyle=G[f.pal];ctx.fill(P[f.ty.s]);ctx.shadowBlur=0;ctx.fillStyle=sheen;ctx.fill(P[f.ty.s]);ctx.restore();
+    ctx.shadowBlur=0;
+    if(k>.5){
+      const s=L[pt.lang][1],xs=Lp*r.vs,av=Lp*.93-xs,fs=Math.round(Math.min(hw*.78,av*.88/tw(s),R*.2)*2)/2;
+      if(fs>=5){
+        ctx.globalAlpha=base*clamp((k-.5)*2.2,0,1);
+        ctx.translate(xs+av*.47,0);if(Math.cos(ang)<0)ctx.rotate(Math.PI);
+        ctx.font=`600 ${fs}px ${FONT}`;
+        ctx.strokeStyle=p0.st;ctx.lineWidth=fs*.14;ctx.strokeText(s,0,fs*.04);
+        ctx.fillStyle=p0.ink;ctx.fillText(s,0,fs*.04);
+      }
+    }
+    ctx.restore();
+    hits.push({pt,f,hx,hy,ang,L:Lp,hw});
+  }
+  const bk=eoc(clamp((t-bloomT)/1.4,0,1));
+  if(bk>0){
+    const cr=R*f.ty.c*bk,cg=ctx.createRadialGradient(hx-cr*.3,hy-cr*.3,cr*.1,hx,hy,cr);
+    cg.addColorStop(0,p0.core[0]);cg.addColorStop(1,p0.core[1]);
+    ctx.globalAlpha=dim;ctx.fillStyle=cg;ctx.beginPath();ctx.arc(hx,hy,cr,0,7);ctx.fill();
+    ctx.fillStyle=p0.seed;ctx.beginPath();
+    const sr=cr*.05+.4;
+    for(let i=8;i<60;i++){const a=i*2.39996+t*.12*M,rr=cr*.92*Math.sqrt(i/60),x=hx+Math.cos(a)*rr,y=hy+Math.sin(a)*rr;ctx.moveTo(x+sr,y);ctx.arc(x,y,sr,0,7)}
+    ctx.fill();
+    const hs=cr*.7*(1+M*.1*Math.sin(t*3.2+f.ph));
+    ctx.save();ctx.translate(hx,hy+hs*.04);ctx.scale(hs,hs);ctx.shadowColor=p0.heart;ctx.shadowBlur=10;ctx.fillStyle=p0.heart;ctx.fill(HP);ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawPetal(p){
+  const sc=.3+.7*Math.abs(Math.cos(p.fl)),pp=pal[p.pal];
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(1,sc);ctx.translate(-p.l/2,0);
+  ctx.globalAlpha=p.tmp?1:.85;
+  ctx.save();ctx.scale(p.l,p.w);ctx.fillStyle=G[p.pal];ctx.fill(P[p.s]);ctx.fillStyle=sheen;ctx.fill(P[p.s]);ctx.restore();
+  const s=L[p.lang][1],fs=Math.round(Math.min(p.w*.75,p.l*.8/tw(s))*2)/2;
+  if(fs>=5&&sc>.45){
+    ctx.translate(p.l*.5,0);if(Math.cos(p.rot)<0)ctx.rotate(Math.PI);
+    ctx.font=`600 ${fs}px ${FONT}`;ctx.fillStyle=pp.ink;ctx.fillText(s,0,fs*.04);
+  }
+  ctx.restore();
+}
+
+function hitAt(x,y){
+  for(let i=hits.length-1;i>=0;i--){
+    const h=hits[i],dx=x-h.hx,dy=y-h.hy,c=Math.cos(h.ang),s=Math.sin(h.ang),lx=dx*c+dy*s,ly=-dx*s+dy*c;
+    if(lx>0&&lx<h.L&&Math.abs(ly)<h.hw*.85*Math.sin(Math.PI*lx/h.L)**.6)return h;
+  }
+  return null;
+}
+
+const tip=$('tip');let tipTimer=0;
+function showTip(i,x,y,ms){
+  tip.querySelector('b').textContent=L[i][0];tip.querySelector('span').textContent=L[i][1];
+  tip.classList.add('on');
+  const r=tip.getBoundingClientRect();
+  tip.style.transform=`translate(${clamp(x+16,8,W-r.width-8)}px,${clamp(y-r.height-14,8,H-r.height-8)}px)`;
+  clearTimeout(tipTimer);if(ms)tipTimer=setTimeout(()=>tip.classList.remove('on'),ms);
+}
+
+function release(h){
+  const pt=h.pt;pt.gone=t+4.5;
+  falling.push({x:h.hx+Math.cos(h.ang)*h.L*.5,y:h.hy+Math.sin(h.ang)*h.L*.5,vx:Math.cos(h.ang)*70+rnd(-20,20),vy:Math.sin(h.ang)*70-50,rot:h.ang,vr:rnd(-1.6,1.6),fl:0,vf:rnd(1.2,2.6),lang:pt.lang,pal:h.f.pal,l:h.L,w:h.hw,s:h.f.ty.s,tmp:1});
+  if(hover&&hover.pt===pt)hover=null;
+}
+
+function update(dt){
+  kick*=Math.pow(.15,dt);
+  wind=M*(.28*Math.sin(t*.31)*Math.sin(t*.13+1)+.07*Math.sin(t*1.1))+kick;
+  if(hl>=0&&t>hlUntil)hl=-1;
+  for(const f of flowers)for(const r of f.rings)for(const pt of r.petals)if(pt.gone&&t>pt.gone){pt.gone=0;pt.lang=nextLang();pt.b=t}
+  for(let i=falling.length-1;i>=0;i--){
+    const p=falling[i];
+    if(!p.tmp&&!rain&&p.y<-20)continue;
+    p.vy+=(p.tmp?60:8)*dt;p.vy=Math.min(p.vy,p.tmp?90:45);
+    p.vx+=((wind*70+Math.sin(t*1.3+p.fl)*18)-p.vx)*dt*1.2;
+    p.x+=p.vx*dt*Math.max(M,.2);p.y+=p.vy*dt*Math.max(M,.2);p.rot+=p.vr*dt*M;p.fl+=p.vf*dt*M;
+    if(p.y>H+60||p.x<-120||p.x>W+120){
+      if(p.tmp)falling.splice(i,1);else Object.assign(p,rainPetal(false));
+    }
+  }
+  for(const f of flies){
+    f.a+=rnd(-2,2)*dt;f.x+=(Math.cos(f.a)*f.v+wind*25)*dt*M;f.y+=Math.sin(f.a)*f.v*dt*M;
+    if(f.x<-20)f.x=W+20;if(f.x>W+20)f.x=-20;if(f.y<H*.25)f.a=Math.abs(f.a);if(f.y>GY)f.a=-Math.abs(f.a);
+  }
+}
+
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle=bgG;ctx.fillRect(0,0,W,H);
+  const mx=W*.82,my=H*.17,mr=Math.min(W,H)*.055;
+  const mg=ctx.createRadialGradient(mx,my,mr*.8,mx,my,mr*5);mg.addColorStop(0,'rgba(255,214,230,.28)');mg.addColorStop(1,'rgba(255,214,230,0)');
+  ctx.fillStyle=mg;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ffe9f0';
+  for(const s of stars){ctx.globalAlpha=.35+.45*Math.sin(t*s.s+s.ph)*M+.2;ctx.fillRect(s.x,s.y,s.r,s.r)}
+  ctx.globalAlpha=1;ctx.fillStyle='#fff1f5';ctx.shadowColor='#ffc2d6';ctx.shadowBlur=30;ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(230,190,210,.35)';ctx.beginPath();ctx.arc(mx-mr*.3,my-mr*.15,mr*.18,0,7);ctx.arc(mx+mr*.25,my+mr*.3,mr*.12,0,7);ctx.fill();
+  ctx.fillStyle=groundG;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,GY);
+  for(let x=0;x<=W+40;x+=40)ctx.lineTo(x,GY+Math.sin(x*.012)*5+Math.sin(x*.031)*3);
+  ctx.lineTo(W,H);ctx.fill();
+  hits=[];
+  for(const f of flowers)drawFlower(f);
+  for(const p of falling)if(p.y>-80)drawPetal(p);
+  for(const c of[0,1]){
+    ctx.strokeStyle=c?'#1f5232':'#143a24';ctx.lineWidth=1.6;ctx.beginPath();
+    for(const b of blades)if(b.c==c){const sw=(Math.sin(t*1.6+b.ph+b.x*.01)*.25*M+wind*.9)*b.h;ctx.moveTo(b.x,b.y);ctx.quadraticCurveTo(b.x+sw*.3,b.y-b.h*.6,b.x+sw,b.y-b.h)}
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation='lighter';
+  for(const f of flies){const a=.35+.65*(.5+.5*Math.sin(t*2.3+f.ph));ctx.globalAlpha=a;ctx.drawImage(glow,f.x-12,f.y-12,24,24)}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+}
+
+function frame(now){
+  const dt=Math.min((now-prev)/1000,.05);prev=now;t+=dt;
+  update(dt);draw();
+  if(mouse.fine){
+    const h=hitAt(mouse.x,mouse.y);
+    if((h&&h.pt)!==(hover&&hover.pt)){hover=h;if(h)showTip(h.pt.lang,mouse.x,mouse.y,0);else tip.classList.remove('on')}
+    else if(h)hover=h;
+    cv.classList.toggle('on',!!h);
+  }
+  requestAnimationFrame(frame);
+}
+
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'){kick=clamp(kick+(e.clientX-mouse.x)*.0012,-.8,.8);mouse.fine=true}
+  mouse.x=e.clientX;mouse.y=e.clientY;
+  if(hover&&mouse.fine)showTip(hover.pt.lang,mouse.x,mouse.y,0);
+});
+cv.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4;hover=null;tip.classList.remove('on')});
+cv.addEventListener('pointerdown',e=>{
+  const x=e.clientX,y=e.clientY,h=hitAt(x,y);
+  if(h){showTip(h.pt.lang,x,y,2200);release(h);return}
+  if(y>H*.45&&y<GY+40){
+    const f=mkFlower(x,rnd(.24,.5),rnd(.35,1),reduce?t-20:t);f.planted=1;
+    flowers.push(f);flowers.sort((a,b)=>a.z-b.z);
+    const pl=flowers.filter(q=>q.planted);if(pl.length>8)flowers.splice(flowers.indexOf(pl[0]),1);
+  }
+});
+
+const say=$('say'),lang=$('lang');let ti=0,tTimer=0;
+function setTitle(i){
+  say.classList.add('out');
+  setTimeout(()=>{say.textContent=L[i][1];lang.textContent=`${L[i][0]} · ${i+1} of ${L.length}`;titleLang=i;say.classList.remove('out')},600);
+}
+function cycle(){clearTimeout(tTimer);tTimer=setTimeout(()=>{ti=(ti+1)%L.length;setTitle(ti);cycle()},3000)}
+lang.textContent=`English · 1 of ${L.length}`;
+$('hint').textContent=`${L.length} languages · hover or tap a petal · tap the ground to plant a flower`;
+cycle();
+
+function highlight(i){
+  const has=flowers.some(f=>f.rings.some(r=>r.petals.some(p=>p.lang===i&&!p.gone)));
+  if(!has){const f=flowers[Math.floor(Math.random()*flowers.length)],r=f.rings[0],p=r.petals[Math.floor(Math.random()*r.petals.length)];p.lang=i;p.gone=0;p.b=t}
+  hl=i;hlUntil=t+6;ti=i;setTitle(i);cycle();
+}
+
+const grid=$('grid'),panel=$('panel'),q=$('q');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+grid.innerHTML=L.map(([n,s],i)=>`<button class="chip" type="button" data-i="${i}"><b>${esc(n)}</b><span dir="auto">${esc(s)}</span></button>`).join('');
+grid.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;panel.classList.remove('on');highlight(+b.dataset.i)});
+q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();for(const b of grid.children)b.hidden=!!v&&!b.textContent.toLowerCase().includes(v)});
+$('all').addEventListener('click',()=>{panel.classList.add('on');q.focus()});
+$('close').addEventListener('click',()=>panel.classList.remove('on'));
+addEventListener('keydown',e=>{if(e.key==='Escape')panel.classList.remove('on')});
+$('replant').addEventListener('click',()=>{garden();hl=-1});
+const rb=$('rain');rb.setAttribute('aria-pressed',rain);
+rb.addEventListener('click',()=>{rain=!rain;rb.setAttribute('aria-pressed',rain)});
+
+addEventListener('resize',resize);
+resize();
+requestAnimationFrame(t0=>{prev=t0;requestAnimationFrame(frame)});
+}
+</script>
+</body>
+</html>
